@@ -2,7 +2,7 @@
 
 **下载视频，或把视频、播客与本地录音整理成有总结的 Markdown 全文稿。**
 
-当前版本 **0.4.0** · [更新记录](CHANGELOG.md)
+当前版本 **0.4.1** · [更新记录](CHANGELOG.md)
 
 ## 能做什么
 
@@ -25,6 +25,7 @@ https://github.com/yulindian/media-transcriber
 
 先读取仓库 SKILL.md，按照其中的安装参考完成准备和环境检查。
 检查是否已有同名技能，保留现有配置与成果。
+首次使用先问我成果保存到哪里，并记住我的选择。
 使用你支持的技能目录；不支持技能安装时，保存到独立文件夹，直接读取 SKILL.md 执行。
 不要依赖 Codex，也不要修改我的全局 Python 环境。
 ```
@@ -32,6 +33,10 @@ https://github.com/yulindian/media-transcriber
 安装和准备由 Agent 处理。首次转录需要下载识别模型，耗时取决于网络和设备。只下载视频时，Agent 可以跳过语音模型。
 
 ## 安装后怎么用
+
+第一次使用时，Agent 会先问你：“成果想保存在哪里？”可以选 Skill 的 `outputs` 文件夹，也可以给一个其他地址。选好后会记作默认，以后不用重复选；想改时说“以后默认保存到……”，临时换位置则说“这次保存到……”。不会自动搬走旧文件。
+
+Agent 会检查环境，只下载视频时跳过语音模型；第一次转录需要下载模型，准备时间会长一些。通常不用先登录平台或申请 API Key。若需要第三方服务解析链接，Agent 会告知链接的数据去向，你也可以要求不使用第三方解析，或直接提供本地文件。文字校对和总结由你当前使用的 Agent 完成。
 
 把视频链接附在对应的请求后面。
 
@@ -93,4 +98,4 @@ https://github.com/yulindian/media-transcriber
 - **转录包含全文和总结。** 识别后，Agent 会继续校对、检查和导出。
 - **升级保留个人数据。** 查看[更新记录](CHANGELOG.md)，更新源码时保留配置、模型、任务和成稿。发布标签便于回退。
 
-给 Agent 的入口是 [SKILL.md](SKILL.md)，环境准备见[安装参考](references/installation.md)，常见问题见[使用方案](使用方案.md)。
+给 Agent 的入口是 [SKILL.md](SKILL.md)，首次配置见[首次使用引导](references/onboarding.md)，环境准备见[安装参考](references/installation.md)，常见问题见[使用方案](使用方案.md)。
