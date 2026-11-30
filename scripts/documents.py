@@ -434,6 +434,10 @@ def _recover_export(job):
     summary=summaries.load(job)
     if data.get('summary_fingerprint')!=(_digest(summary) if summary is not None else None):
         raise ValueError('待恢复导出的总结已变化；保留现场，不能发布旧总结')
+    import translations
+    translation=translations.load(job) if data.get('include_translation',True) else None
+    if data.get('translation_fingerprint')!=(_digest(translation) if translation is not None else None):
+        raise ValueError('待恢复导出的译文已变化；保留现场，不能发布旧译文')
     for record in data['files']:
         _write_text(record['path'],record['text'])
     m=read_json(job/'manifest.json');m.update(data['manifest_update'])
@@ -441,7 +445,8 @@ def _recover_export(job):
     journal.unlink()
 
 
-def finalize(job, output, require_summary=False):
+def finalize(job, output, require_summary=False, require_translation=False, include_translation=True):
+    if require_translation and not include_translation:raise ValueError('不能同时要求译文和关闭译文导出')
     job=Path(job);recover_review(job);_recover_export(job)
     m=read_json(job/'manifest.json');info=read_json(job/'source.json');raw=read_json(job/'turns.raw.json')
     corrected=read_json(job/'turns.corrected.json');review=read_json(job/'review-state.json')
@@ -457,15 +462,21 @@ def finalize(job, output, require_summary=False):
     m['quality_delivery']=acceptance['delivery']
     import summaries
     summary=summaries.load(job,required=require_summary)
+    import translations
+    translation=translations.load(job,required=require_translation) if include_translation else None
     out=Path(output).resolve();out.mkdir(parents=True,exist_ok=True)
     def stamp(t):
         ms=round(t*1000);return f'{ms//3600000:02d}:{ms//60000%60:02d}:{ms//1000%60:02d},{ms%1000:03d}'
     texts={'path':markdown(info,m,corrected,True,summary),'raw_path':markdown(info,m,raw),
            'correction_log':json.dumps(privacy.audit({**review,'quality_acceptance':acceptance,**({'summary':summary} if summary is not None else {})}),ensure_ascii=False,indent=2)+'\n',
            'subtitle':'\n\n'.join(f"{i}\n{stamp(t['start'])} --> {stamp(t['end'])}\n{t['speaker']}："+'\n'.join(line.strip() for line in t['text'].splitlines() if line.strip()) for i,t in enumerate(corrected,1))+'\n'}
+    if translation is not None:
+        texts.update(translations.artifacts(translation,info,corrected,summary))
+        audit=privacy.audit({**review,'quality_acceptance':acceptance,'summary':summary,'translation':translation})
+        texts['correction_log']=json.dumps(audit,ensure_ascii=False,indent=2)+'\n'
     rendered_manifest={k:m[k] for k in ('created_at','audio_duration','coverage_complete','speaker_report','duration_expected','coverage_basis') if k in m}
     inputs={'manifest':rendered_manifest,'source':info,
-            'raw':raw,'corrected':corrected,'review':review,'quality_acceptance':acceptance,'summary':summary}
+            'raw':raw,'corrected':corrected,'review':review,'quality_acceptance':acceptance,'summary':summary,'translation':translation}
     fingerprint=hashlib.sha256(json.dumps(inputs,ensure_ascii=False,sort_keys=True).encode('utf-8')).hexdigest()
     records=m.get('export_artifacts',{})
     if m.get('export_fingerprint')==fingerprint and set(records)==set(texts):
@@ -478,6 +489,7 @@ def finalize(job, output, require_summary=False):
         if valid:return dict(status='existing',verified=True,verification_scope='artifact_integrity',**acceptance['delivery'],**{k:v['path'] for k,v in records.items()})
     base=datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d')+'-'+filename(info['title'])+'-'+filename(info['id'])[:20]
     suffixes={'path':'.md','raw_path':'.原始.md','correction_log':'.纠错记录.json','subtitle':'.srt'}
+    if translation is not None:suffixes.update(translation_path='.中文.md',bilingual_path='.中英对照.md',translation_subtitle='.中文.srt')
     n=1
     while True:
         stem=base+('' if n==1 else f'-{n}')
@@ -489,7 +501,7 @@ def finalize(job, output, require_summary=False):
             'review_sha256':file_hash(job/'review-state.json'),'final_turns_sha256':file_hash(job/'turns.corrected.json'),
             'export_fingerprint':fingerprint,'export_artifacts':records}
     # Persist all contents before publishing any file; retry rolls the same bundle forward.
-    _write_transaction(job/'export-transaction.json',{'policy_version':2,'quality_fingerprint':acceptance['fingerprint'],'summary_fingerprint':_digest(summary) if summary is not None else None,'files':[{'path':str(paths[key]),'text':text} for key,text in texts.items()],
+    _write_transaction(job/'export-transaction.json',{'policy_version':2,'quality_fingerprint':acceptance['fingerprint'],'summary_fingerprint':_digest(summary) if summary is not None else None,'include_translation':include_translation,'translation_fingerprint':_digest(translation) if translation is not None else None,'files':[{'path':str(paths[key]),'text':text} for key,text in texts.items()],
                                               'manifest_update':update})
     _recover_export(job)
     return dict(status='complete',verified=True,verification_scope='artifact_integrity',**acceptance['delivery'],**{key:str(path) for key,path in paths.items()})

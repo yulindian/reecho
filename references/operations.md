@@ -72,6 +72,8 @@ CLI 标准输出只包含一份 JSON 结果，模型及下载进度写入 stderr
 
 文本错误分类是保守提示，不是对所有平台错误语义的证明。遇到新类型错误保留现场，不能据此宣称源内容不存在或永久不可访问。
 
+英文转中文与翻译输出见[英转中规范](translation.md)。英文稿先完成以下校对验收，再提交译文；原子导出时增加 `--require-translation`。
+
 ## 校对与导出
 
 `run`返回job后，依次执行：
@@ -190,6 +192,8 @@ FFmpeg 和 curl 子进程有超时，原生模型推理在切片、回调和阶�
 
 ## 可选平台解析适配器
 
+平台路线及语言范围见[平台与语言支持](platforms.md)。快手使用已启用的匿名解析；Instagram 和 TikTok 原生优先。现有配置需显式加入新平台名称，不自动扩大第三方传输范围。
+
 默认匿名路线由 `config.json` 中的 `anonymous_api` 配置：
 
 ```json
@@ -197,7 +201,7 @@ FFmpeg 和 curl 子进程有超时，原生模型推理在切片、回调和阶�
   "anonymous_api": {
     "enabled": true,
     "endpoint": "https://api.bugpk.com/api/short_videos",
-    "platforms": ["小红书", "抖音", "视频号", "B站", "YouTube"],
+    "platforms": ["小红书", "抖音", "视频号", "B站", "YouTube", "Instagram", "TikTok", "快手"],
     "timeout": 25,
     "fallbacks": [
       {"endpoint": "https://ynvan.com/api/parse", "schema": "ynvan", "platforms": ["YouTube"]}

@@ -18,13 +18,24 @@
   "anonymous_api": {
     "enabled": true,
     "endpoint": "https://api.bugpk.com/api/short_videos",
-    "platforms": ["小红书", "抖音", "视频号", "B站", "YouTube"],
+    "platforms": [
+      "小红书",
+      "抖音",
+      "视频号",
+      "B站",
+      "YouTube",
+      "Instagram",
+      "TikTok",
+      "快手"
+    ],
     "timeout": 25,
     "fallbacks": [
       {
         "endpoint": "https://ynvan.com/api/parse",
         "schema": "ynvan",
-        "platforms": ["YouTube"]
+        "platforms": [
+          "YouTube"
+        ]
       }
     ]
   }

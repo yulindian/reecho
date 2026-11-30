@@ -12,6 +12,7 @@ from urllib.request import getproxies
 import requests
 import resources
 import failures
+from platforms import platform, validate_single_url, invalid_media
 from public_http import check_public_url, curl_redirects, get as public_get
 
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36'
@@ -58,14 +59,6 @@ def normalize_xhs(url, _depth=0):
     return urlunsplit(('https', 'www.xiaohongshu.com', '/explore/' + m[1], p.query, p.fragment))
 
 
-def platform(url):
-    h = (urlsplit(url).hostname or '').lower()
-    for hosts, name in [(('xiaohongshu.com','xhslink.com','xhslink.cn'),'小红书'),(('xiaoyuzhoufm.com',),'小宇宙'),(('douyin.com','iesdouyin.com','amemv.com'),'抖音'),(('channels.weixin.qq.com','weixin.qq.com'),'视频号'),(('bilibili.com','b23.tv'),'B站'),(('youtube.com','youtu.be'),'YouTube')]:
-        if any(h == x or h.endswith('.'+x) for x in hosts):
-            return name
-    return '其他平台'
-
-
 class QuietLogger:
     def debug(self, message): pass
     def warning(self, message): pass
@@ -80,13 +73,14 @@ def metadata(url, cookies=None, config=None, *, video=False):
     import anonymous_sources as anonymous
     config = config or {}
     provider = platform(url)
+    if not Path(url).is_file():validate_single_url(url, provider)
     def native():
         if video:return _metadata_native(url,cookies,config,video=True)
         return _metadata_native(url,cookies,config)
     if Path(url).is_file() or config.get('resolvers', {}).get(urlsplit(url).hostname):
         return native()
     attempts = []
-    if provider == '视频号' and not cookies and anonymous.api_enabled(provider, config):
+    if provider in ('视频号', '快手') and not cookies and anonymous.api_enabled(provider, config):
         result = anonymous.api_metadata(url, provider, config)
         result.setdefault('acquisition_attempts',[{'route':'anonymous_api','status':'success'}])
         return result
@@ -108,7 +102,7 @@ def metadata(url, cookies=None, config=None, *, video=False):
         return result
     except resources.ResourceLimit:raise
     except ValueError as native_error:
-        if failures.describe(native_error)['error_code'] in ('source_unavailable','rate_limited'):raise
+        if failures.describe(native_error)['error_code'] in ('source_unavailable','rate_limited','invalid_input'):raise
         if cookies or not anonymous.api_enabled(provider, config):
             raise
         attempts.append({'route':'anonymous_api','status':'failed'})
@@ -182,7 +176,9 @@ def _metadata_native(url, cookies=None, config=None, *, video=False):
     except Exception as exc:
         raise ValueError(f'{provider}解析失败：{redact(exc)}。可用已授权的 cookies 文件、公开音视频直链或本地文件继续；本次未取得音轨。') from None
     if not info or info.get('_type') in ('playlist','multi_video'):
-        raise ValueError('需要单条节目/视频链接，不能把合集预览作为单条全文')
+        raise invalid_media('需要单条节目/视频链接，不能把合集预览作为单条全文')
+    if info.get('is_live') or info.get('live_status') in ('is_live','is_upcoming','post_live'):
+        raise invalid_media('直播尚未结束或录播尚未就绪，请提供可下载的已完成录播')
     if not info.get('url') and not any(f.get('url') for f in info.get('formats', []) if isinstance(f, dict)):
         raise ValueError(f'{provider}未提供可播放音视频，可能需要有效授权；本次未取得音轨。')
     descriptor={'id':str(info.get('id') or hashlib.sha256(url.encode()).hexdigest()[:16]),'platform':provider,'source_url':original,'resolved_url':url,'title':info.get('title') or '音视频转录','description':info.get('description',''),'author':info.get('uploader',''),'duration':info.get('duration'),'published_at':info.get('upload_date',''),'acquisition':'yt-dlp'}

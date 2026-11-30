@@ -8,16 +8,9 @@ import requests
 import failures
 import resources
 from public_http import get as public_get
+from platforms import PLATFORM_HOSTS, validate_single_url
 
 
-PLATFORM_HOSTS = {
-    '小红书': ('xiaohongshu.com', 'xhslink.cn', 'xhslink.com'),
-    '小宇宙': ('xiaoyuzhoufm.com',),
-    '抖音': ('douyin.com', 'iesdouyin.com', 'amemv.com'),
-    '视频号': ('weixin.qq.com', 'channels.weixin.qq.com'),
-    'B站': ('bilibili.com', 'b23.tv'),
-    'YouTube': ('youtube.com', 'youtu.be'),
-}
 DEFAULT_API = 'https://api.bugpk.com/api/short_videos'
 
 
@@ -85,6 +78,7 @@ def _api_metadata_once(url, provider, config):
     host = urlsplit(url).hostname.lower()
     if not any(host == h or host.endswith('.' + h) for h in PLATFORM_HOSTS.get(provider, ())):
         raise ValueError('不向匿名服务发送未知平台或带凭据的地址')
+    validate_single_url(url, provider)
     options = config['anonymous_api']
     endpoint = _url(options.get('endpoint') or DEFAULT_API)
     endpoint_host = urlsplit(endpoint).hostname

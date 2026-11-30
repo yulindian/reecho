@@ -383,6 +383,10 @@ def finalize_job(args,c):
         directories.discard(Path(args.job).resolve())
         with ExitStack() as stack:
             for directory in sorted(directories,key=lambda p:str(p).casefold()):stack.enter_context(job_lock(directory))
+            if not getattr(args,'include_translation',True):
+                return docs.finalize(args.job,output,require_summary=getattr(args,'require_summary',False),include_translation=False)
+            if getattr(args,'require_translation',False):
+                return docs.finalize(args.job,output,require_summary=getattr(args,'require_summary',False),require_translation=True)
             return docs.finalize(args.job,output,require_summary=True) if getattr(args,'require_summary',False) else docs.finalize(args.job,output)
 
 
@@ -415,12 +419,15 @@ def main():
     e.add_argument('--check',action='store_true',help='Validate all edits without saving or advancing review')
     su=sub.add_parser('apply-summary',help='Save an agent-written overview or topic timeline bound to reviewed turns')
     su.add_argument('job');su.add_argument('--input',required=True)
+    tr=sub.add_parser('apply-translation',help='Save a complete agent-written en-to-zh translation bound to reviewed turns')
+    tr.add_argument('job');tr.add_argument('--input',required=True)
     q=sub.add_parser('quality',help='Read local quality candidates; does not change review state');q.add_argument('job');q.add_argument('--offset',type=int,default=0);q.add_argument('--count',type=int,default=30)
     q=sub.add_parser('accept-quality',help='Accept current quality snapshot with explicit retained-issue reasons');q.add_argument('job');q.add_argument('--input',required=True)
     q=sub.add_parser('clip',help='Extract a local WAV excerpt for one turn');q.add_argument('job');q.add_argument('--turn-id',required=True);q.add_argument('--context',type=float,default=3)
     q=sub.add_parser('recheck',help='Re-recognize a bounded excerpt into a separate cache without applying edits');q.add_argument('job');q.add_argument('--turn-id',required=True);q.add_argument('--context',type=float,default=3)
     f=sub.add_parser('finalize',help='Export complete reviewed Markdown, raw copy, correction log and SRT');f.add_argument('job');f.add_argument('--output')
     f.add_argument('--require-summary',action='store_true',help='Require an up-to-date overview or topic timeline')
+    f.add_argument('--require-translation',action='store_true',help='Require up-to-date Chinese translation artifacts')
     args=p.parse_args()
     try:
         c=config()
@@ -438,6 +445,9 @@ def main():
             result=batch_jobs.execute(args,c,run,job_lock)
         elif args.command=='review':result=review(args)
         elif args.command=='apply-edits':result=edit(args)
+        elif args.command=='apply-translation':
+            import translations
+            with job_lock(args.job):result=translations.save(args.job,docs.read_json(args.input))
         elif args.command=='apply-summary':
             with job_lock(args.job):result=summaries.save(args.job,docs.read_json(args.input))
         elif args.command=='quality':

@@ -4,6 +4,8 @@
 
 ## 确认保存位置
 
+用 `preferences.py status` 读取确认状态；用户明确选择长期目录后执行 `preferences.py set-output PATH --confirmed`，由脚本验证可写、保留配置并原子保存，不再临时编写配置修改代码。已有对话证据但尚无标记时，使用该脚本补记同一位置。临时位置直接交给 `workflow.py start ... --output PATH`，不改默认。命令和脚本职责见[可执行工作流](workflow.md)。
+
 读取当前安装的 `config.json`，结合当前请求及同一对话已明确的设置判断：
 
 - 本次已指定位置，直接使用；只说“这次存到……”时用 `--output`，不改长期默认。
