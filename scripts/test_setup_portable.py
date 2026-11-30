@@ -42,7 +42,9 @@ class PortableSetupTests(unittest.TestCase):
     def test_dependency_failure_does_not_publish_config(self):
         import subprocess
         with patch.object(setup.shutil,'which',side_effect=lambda n:n),patch.object(setup.subprocess,'run',side_effect=subprocess.CalledProcessError(1,['uv'])):
-            with self.assertRaises(subprocess.CalledProcessError):setup.install(self.args,self.root)
+            with self.assertRaises(setup.InstallError) as raised:setup.install(self.args,self.root)
+            self.assertEqual(raised.exception.diagnostic['failed_stage'],'environment')
+            self.assertEqual(raised.exception.diagnostic['failed_input'],str(self.root/'runtime'/'.venv'))
         self.assertFalse((self.root/'config.json').exists())
 
     def test_success_uses_requirements_and_requires_ready_doctor_status(self):

@@ -66,13 +66,15 @@ def resume(receipt,cfg):
 
 def _resume(receipt,cfg):
     state=docs.read_json(receipt)
-    stage='preflight';script='transcribe.py doctor';value=state['input']
+    stage='preflight';script='transcribe.py doctor';value=str(ROOT/'config.json')
     try:
         health=cli.doctor(cfg,download_only=state['mode']=='download')
-        if health['status']!='ready':raise ValueError('环境缺失：'+', '.join(health.get('missing',[])))
+        if health['status']!='ready':raise failures.WorkflowError('环境缺失：'+', '.join(health.get('missing',[])),
+            {'error_code':'dependency_missing','retryable':False,'recovery_hint':'按 doctor 缺失项修复环境，再 resume 原回执。'})
+        stage='output_check';script='preferences.py check_writable';value=state['output']
         preferences.check_writable(state['output'])
         if state['mode'] in ('download','both'):
-            stage='download';script='transcribe.py download'
+            stage='download';script='transcribe.py download';value=state['input']
             if state.get('video_path'):
                 import video_download
                 video_download.probe_video(Path(state['video_path']))

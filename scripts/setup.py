@@ -9,6 +9,13 @@ import sys
 import tempfile
 
 
+class InstallError(ValueError):
+    def __init__(self,message,stage,value,component=None):
+        super().__init__(message)
+        self.diagnostic={'failed_script':'setup.py','failed_stage':stage,'failed_input':str(value),
+                         'component_script':component,'external_model_call':None}
+
+
 def install(args,root=None,execute=True):
     root=Path(root or Path(__file__).resolve().parents[1]).resolve()
     file=root/'config.json'
@@ -27,8 +34,14 @@ def install(args,root=None,execute=True):
     needed=['uv','ffmpeg','ffprobe']
     if cfg.get('anonymous_api',{}).get('enabled'):needed.append('curl.exe' if os.name=='nt' else 'curl')
     missing=[name for name in needed if not shutil.which(name)]
-    if missing:raise ValueError('Missing dependencies: '+', '.join(missing)+'. Ask the host to provide these commands, then retry.')
-    for command in commands:subprocess.run(command,cwd=root,check=True,timeout=1800,stdout=sys.stderr)
+    if missing:raise InstallError('Missing dependencies: '+', '.join(missing)+'. Ask the host to provide these commands, then retry.','prerequisites',root/'requirements.txt')
+    for command in commands:
+        model_step=str(root/'scripts/setup_models.py') in command
+        stage='models' if model_step else ('dependencies' if 'pip' in command else 'environment')
+        try:subprocess.run(command,cwd=root,check=True,timeout=1800,stdout=sys.stderr)
+        except (OSError,subprocess.SubprocessError) as exc:
+            raise InstallError(f'{stage} 准备失败：{type(exc).__name__}，退出码 {getattr(exc,"returncode",None)}；修复后重跑安装，已有缓存保留',stage,
+                               runtime/'models' if model_step else runtime/'.venv' if stage=='environment' else root/'requirements.txt','setup_models.py' if model_step else command[0]) from None
     # Publish configuration only after successful dependency/model setup.
     fd,name=tempfile.mkstemp(prefix='config-',suffix='.tmp',dir=root)
     try:
@@ -38,10 +51,12 @@ def install(args,root=None,execute=True):
     finally:Path(name).unlink(missing_ok=True)
     check=[str(python),'-X','utf8',str(root/'scripts/transcribe.py'),'doctor']
     if download_only:check.append('--download-only')
-    diagnostic=subprocess.run(check,cwd=root,check=True,timeout=120,capture_output=True,text=True,encoding='utf-8')
+    try:diagnostic=subprocess.run(check,cwd=root,check=True,timeout=120,capture_output=True,text=True,encoding='utf-8')
+    except (OSError,subprocess.SubprocessError) as exc:
+        raise InstallError('安装后环境检查执行失败：'+type(exc).__name__,'doctor',file,'transcribe.py') from None
     if diagnostic.stderr:print(diagnostic.stderr,file=sys.stderr)
     health=json.loads(diagnostic.stdout)
-    if health.get('status')!='ready':raise ValueError('Environment not ready: '+', '.join(health.get('missing',[]))+'. Run doctor for details.')
+    if health.get('status')!='ready':raise InstallError('Environment not ready: '+', '.join(health.get('missing',[]))+'. Run doctor for details.','doctor',file,'transcribe.py')
     return {**result,'status':'installed','health':health,'next':'Read SKILL.md and run transcribe.py with the returned Python path.'}
 
 
@@ -53,7 +68,7 @@ def main():
     args=parser.parse_args()
     try:result=install(args,execute=not args.plan)
     except (OSError,ValueError,subprocess.SubprocessError) as exc:
-        print(json.dumps({'status':'error','message':str(exc)},ensure_ascii=False));sys.exit(1)
+        print(json.dumps({'status':'error','failed_script':'setup.py','failed_stage':'configuration','failed_input':str(Path(__file__).resolve().parents[1]/'config.json'),**getattr(exc,'diagnostic',{}),'message':str(exc)},ensure_ascii=False));sys.exit(1)
     print(json.dumps(result,ensure_ascii=False,indent=2))
 
 

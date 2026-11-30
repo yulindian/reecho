@@ -1,0 +1,54 @@
+"""Read a workflow receipt and verify completed artifacts without running models."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+
+def read(path):return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+
+
+def digest(path):
+    h=hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda:stream.read(1024*1024),b''):h.update(chunk)
+    return h.hexdigest()
+
+
+def inspect(receipt):
+    receipt=Path(receipt).resolve();state=read(receipt)
+    if not isinstance(state,dict):raise ValueError('回执必须是 JSON 对象')
+    result=state.get('result') or {};status=result.get('status','not_started')
+    if not isinstance(result,dict):raise ValueError('回执 result 必须是对象')
+    failure={k:result[k] for k in ('failed_stage','failed_script','failed_input','component_stage','error_code','message') if k in result}
+    command='finish' if status in ('review_pending','quality_pending','summary_pending','translation_pending','complete','existing') else 'resume'
+    if failure.get('failed_stage') in ('review','apply_edits','quality','accept_quality','summary','translation','finalize'):command='finish'
+    verified=False;artifacts=[]
+    if status in ('complete','existing'):
+        job=Path(state['job']);manifest=read(job/'manifest.json');records=manifest.get('export_artifacts') or {}
+        verified=bool(records)
+        for key,record in records.items():
+            path=Path(record['path']);ok=path.is_file() and digest(path)==record.get('sha256')
+            artifacts.append({'kind':key,'path':str(path),'verified':ok});verified=verified and ok
+        if (job/'export-transaction.json').exists():verified=False
+        if not verified:status='artifact_mismatch'
+    elif status=='video_ready':
+        path=Path(state.get('video_path') or result.get('video_path',''))
+        verified=path.is_file() and bool(state.get('video_sha256')) and digest(path)==state['video_sha256']
+        if not verified:status='artifact_mismatch'
+    return {'status':status,'receipt':str(receipt),'job':state.get('job'),
+            'artifacts_verified':verified,'verification_scope':'artifact_integrity_only','artifacts':artifacts,
+            'failure':failure,'next_command':None if verified else ['workflow.py',command,str(receipt)],
+            'agent_action':{'review_pending':'读取原稿并校对','quality_pending':'逐项核查疑点再提交验收',
+                            'summary_pending':'基于已读全文写总结','translation_pending':'逐段翻译并对照原文',
+                            'artifact_mismatch':'先核查文件变化，再用原回执恢复'}.get(status,result.get('recovery_hint',''))}
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('receipt');a=p.parse_args()
+    try:result=inspect(a.receipt)
+    except Exception as exc:result={'status':'error','failed_stage':'receipt_read','failed_script':'task_status.py','failed_input':a.receipt,'message':str(exc)}
+    print(json.dumps(result,ensure_ascii=False,indent=2));return 1 if result['status'] in ('error','artifact_mismatch') else 0
+
+
+if __name__=='__main__':raise SystemExit(main())
