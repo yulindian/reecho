@@ -68,22 +68,59 @@ class QuietLogger:
 _VIDEO_FORMAT = 'bestvideo+bestaudio/best[vcodec!=none][acodec!=none]/best[vcodec!=none]'
 
 
+def _run_resolver(adapter, url, original, provider):
+    if not isinstance(adapter,list) or not all(isinstance(x,str) for x in adapter):
+        raise ValueError('Resolver must be a JSON array of command arguments')
+    try:
+        result=subprocess.run([x.replace('{url}',url) for x in adapter],capture_output=True,text=True,encoding='utf-8',timeout=min(90,resources.remaining(),resources.policy()['metadata_seconds']),check=True)
+        d=json.loads(result.stdout)
+        if not isinstance(d, dict) or not isinstance(d.get('media_url'), str):
+            raise ValueError('Resolver must return an object with media_url')
+        http_url(d['media_url'])
+    except resources.ResourceLimit:raise
+    except subprocess.TimeoutExpired:
+        raise ValueError('配置的解析器超时，本次未取得音轨') from None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        # Commands, stdout and stderr can include credentials; do not echo them.
+        raise ValueError('配置的解析器失败或返回无效音视频地址，本次未取得音轨') from None
+    return {**d,'source_url':original,'platform':provider,'id':str(d.get('id') or hashlib.sha256(original.encode()).hexdigest()[:16]),'title':d.get('title','音视频转录'),'acquisition':'configured_resolver'}
+
+
 def metadata(url, cookies=None, config=None, *, video=False):
     """Try bounded anonymous routes, preserving explicitly configured resolvers."""
     import anonymous_sources as anonymous
     config = config or {}
     provider = platform(url)
-    if not Path(url).is_file():validate_single_url(url, provider)
+    is_file = Path(url).is_file()
+    if not is_file:validate_single_url(url, provider)
     def native():
         if video:return _metadata_native(url,cookies,config,video=True)
         return _metadata_native(url,cookies,config)
-    if Path(url).is_file() or config.get('resolvers', {}).get(urlsplit(url).hostname):
+    host = None if is_file else urlsplit(url).hostname
+    if is_file or (config.get('resolvers') or {}).get(host):
         return native()
+    fallback_adapter = (config.get('fallback_resolvers') or {}).get(host)
+    def try_fallback(primary_error, current_attempts):
+        if not fallback_adapter or cookies or failures.describe(primary_error)['error_code'] == 'invalid_input':
+            raise primary_error
+        next_attempts = list(current_attempts) + [{'route':'fallback_resolver','status':'failed'}]
+        try:
+            result = _run_resolver(fallback_adapter, url, url, provider)
+            next_attempts[-1]['status'] = 'success'
+            result['acquisition_attempts'] = next_attempts
+            return result
+        except resources.ResourceLimit:raise
+        except ValueError as fallback_error:
+            raise ValueError(f'{redact(primary_error)}；兜底解析器也未成功：{redact(fallback_error)}') from None
     attempts = []
     if provider in ('视频号', '快手') and not cookies and anonymous.api_enabled(provider, config):
-        result = anonymous.api_metadata(url, provider, config)
-        result.setdefault('acquisition_attempts',[{'route':'anonymous_api','status':'success'}])
-        return result
+        try:
+            result = anonymous.api_metadata(url, provider, config)
+            result.setdefault('acquisition_attempts',[{'route':'anonymous_api','status':'success'}])
+            return result
+        except resources.ResourceLimit:raise
+        except ValueError as api_error:
+            return try_fallback(api_error, [{'route':'anonymous_api','status':'failed'}])
     if provider == '抖音' and not cookies:
         attempts.append({'route':'douyin_public_app','status':'failed'})
         try:
@@ -103,8 +140,10 @@ def metadata(url, cookies=None, config=None, *, video=False):
     except resources.ResourceLimit:raise
     except ValueError as native_error:
         if failures.describe(native_error)['error_code'] in ('source_unavailable','rate_limited','invalid_input'):raise
-        if cookies or not anonymous.api_enabled(provider, config):
+        if cookies:
             raise
+        if not anonymous.api_enabled(provider, config):
+            return try_fallback(native_error, attempts)
         attempts.append({'route':'anonymous_api','status':'failed'})
         try:
             result = anonymous.api_metadata(url, provider, config)
@@ -112,7 +151,8 @@ def metadata(url, cookies=None, config=None, *, video=False):
             return result
         except resources.ResourceLimit:raise
         except ValueError as api_error:
-            raise ValueError(f'{provider}公开入口不可用：{redact(native_error)}；{redact(api_error)}。未取得音轨，不要求用户登录，可提供媒体文件继续。') from None
+            combined = ValueError(f'{provider}公开入口不可用：{redact(native_error)}；{redact(api_error)}。未取得音轨，不要求用户登录，可提供媒体文件继续。')
+            return try_fallback(combined, attempts)
 
 
 def _metadata_native(url, cookies=None, config=None, *, video=False):
@@ -146,23 +186,9 @@ def _metadata_native(url, cookies=None, config=None, *, video=False):
         url=normalize_xhs(url)
     # Optional explicitly configured resolver; arguments are a list, never a shell string.
     host=urlsplit(url).hostname
-    adapter=config.get('resolvers',{}).get(host)
+    adapter=(config.get('resolvers') or {}).get(host)
     if adapter:
-        if not isinstance(adapter,list) or not all(isinstance(x,str) for x in adapter):
-            raise ValueError('Resolver must be a JSON array of command arguments')
-        try:
-            result=subprocess.run([x.replace('{url}',url) for x in adapter],capture_output=True,text=True,encoding='utf-8',timeout=min(90,resources.remaining(),resources.policy()['metadata_seconds']),check=True)
-            d=json.loads(result.stdout)
-            if not isinstance(d, dict) or not isinstance(d.get('media_url'), str):
-                raise ValueError('Resolver must return an object with media_url')
-            http_url(d['media_url'])
-        except resources.ResourceLimit:raise
-        except subprocess.TimeoutExpired:
-            raise ValueError('配置的解析器超时，本次未取得音轨') from None
-        except (OSError, subprocess.SubprocessError, ValueError) as exc:
-            # Commands, stdout and stderr can include credentials; do not echo them.
-            raise ValueError('配置的解析器失败或返回无效音视频地址，本次未取得音轨') from None
-        return {**d,'source_url':original,'platform':provider,'id':str(d.get('id') or hashlib.sha256(original.encode()).hexdigest()[:16]),'title':d.get('title','音视频转录'),'acquisition':'configured_resolver'}
+        return _run_resolver(adapter, url, original, provider)
     check_public_url(url)
     from yt_dlp import YoutubeDL
     opts={'quiet':True,'no_warnings':True,'noplaylist':True,'socket_timeout':15,'retries':0,'extractor_retries':0,'logger':QuietLogger(),'format':'bestaudio/best','usenetrc':False}

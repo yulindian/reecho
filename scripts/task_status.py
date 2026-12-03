@@ -18,8 +18,9 @@ def digest(path):
 def inspect(receipt):
     receipt=Path(receipt).resolve();state=read(receipt)
     if not isinstance(state,dict):raise ValueError('回执必须是 JSON 对象')
-    result=state.get('result') or {};status=result.get('status','not_started')
+    result=state.get('result') or {}
     if not isinstance(result,dict):raise ValueError('回执 result 必须是对象')
+    status=result.get('status','not_started')
     failure={k:result[k] for k in ('failed_stage','failed_script','failed_input','component_stage','error_code','message') if k in result}
     command='finish' if status in ('review_pending','quality_pending','summary_pending','translation_pending','complete','existing') else 'resume'
     if failure.get('failed_stage') in ('review','apply_edits','quality','accept_quality','summary','translation','finalize'):command='finish'
@@ -31,6 +32,12 @@ def inspect(receipt):
             path=Path(record['path']);ok=path.is_file() and digest(path)==record.get('sha256')
             artifacts.append({'kind':key,'path':str(path),'verified':ok});verified=verified and ok
         if (job/'export-transaction.json').exists():verified=False
+        if state.get('mode')=='both':
+            video=Path(state.get('video_path') or '_missing_video')
+            video_ok=video.is_file() and bool(state.get('video_sha256')) and digest(video)==state['video_sha256']
+            artifacts.append({'kind':'video','path':str(video),'verified':video_ok})
+            verified=verified and video_ok
+            if not video_ok:command='resume'
         if not verified:status='artifact_mismatch'
     elif status=='video_ready':
         path=Path(state.get('video_path') or result.get('video_path',''))

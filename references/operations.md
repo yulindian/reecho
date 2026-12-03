@@ -218,12 +218,19 @@ FFmpeg 和 curl 子进程有超时，原生模型推理在切片、回调和阶�
 
 ### 自定义命令解析器
 
-`config.json`的resolvers按**精确域名**配置已经存在、有权使用的解析命令，优先于内置匿名路线。参数数组执行，无shell，`{url}`替换用户链接。stdout必须是UTF-8 JSON。不自动装抓包器、读取微信缓存、导出浏览器登录态或购买解析额度。
+`config.json` 的 `resolvers`（优先于内置匿名路线）和 `fallback_resolvers`（内置路线或匿名解析失败/限流时兜底）均按**精确域名**配置已经存在、有权使用的解析命令。参数数组执行，无 shell，`{url}` 替换用户链接，stdout 必须是 UTF-8 JSON。不自动装抓包器、读取微信缓存、导出浏览器登录态或购买解析额度。
 
 ```json
 {
   "resolvers": {
     "channels.weixin.qq.com": [
+      "D:/已配置环境/python.exe",
+      "D:/已存在的工具/resolve_media.py",
+      "--url", "{url}"
+    ]
+  },
+  "fallback_resolvers": {
+    "weixin.qq.com": [
       "D:/已配置环境/python.exe",
       "D:/已存在的工具/resolve_media.py",
       "--url", "{url}"

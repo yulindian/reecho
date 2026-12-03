@@ -15,6 +15,7 @@
     "max_waveform_bytes": 2147483648
   },
   "resolvers": {},
+  "fallback_resolvers": {},
   "anonymous_api": {
     "enabled": true,
     "endpoint": "https://api.bugpk.com/api/short_videos",

@@ -59,6 +59,21 @@ class ProductWorkflowTests(unittest.TestCase):
             self.assertEqual(result['next_command'][1],command)
             self.assertEqual(result['failure']['failed_script'],'fixture.py')
 
+    def test_completed_both_checks_video_as_well_as_transcript(self):
+        import task_status,hashlib
+        out=self.root/'result.md';out.write_text('Synthetic',encoding='utf-8')
+        video=self.root/'video.mp4';video.write_bytes(b'original-video')
+        job=self.root/'job';job.mkdir()
+        (job/'manifest.json').write_text(json.dumps({'export_artifacts':{'path':{'path':str(out),'sha256':hashlib.sha256(out.read_bytes()).hexdigest()}}}),encoding='utf-8')
+        receipt=self.root/'request.json'
+        receipt.write_text(json.dumps({'mode':'both','job':str(job),'video_path':str(video),'video_sha256':hashlib.sha256(video.read_bytes()).hexdigest(),'result':{'status':'complete'}}),encoding='utf-8')
+        self.assertTrue(task_status.inspect(receipt)['artifacts_verified'])
+        video.write_bytes(b'changed')
+        result=task_status.inspect(receipt)
+        self.assertFalse(result['artifacts_verified'])
+        self.assertEqual(result['status'],'artifact_mismatch')
+        self.assertEqual(result['next_command'][1],'resume')
+
     def test_packager_uses_explicit_manifest_and_excludes_user_data(self):
         import package_skill,zipfile
         (self.root/'README.md').write_text('Example',encoding='utf-8')

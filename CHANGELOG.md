@@ -1,5 +1,18 @@
 # 版本记录
 
+## 0.9.1 — 2026-12-03
+
+- 审核视频号分享/预览链接、解析优先级和下载验证流程；README 补充视频号三种用法、配置依赖和完整调度顺序，版本显示与入口统一。
+- 修复组合任务成品检查遗漏视频文件的问题：task_status.py 同时核验视频和文稿，视频变化时指向原回执 resume，不误报全部成果有效。
+- 补充组合任务视频篡改回归测试；保留个人配置、原任务和历史成果。
+
+## 0.9.0 — 2026-12-03
+
+- `sources.py` 新增 `fallback_resolvers` 精确域名兜底路由：默认优先走原有公开/匿名路线，失败或限流时按配置回退到用户自备的解析命令；保留 `resolvers` 优先路由、显式 Cookie 隔离、脱敏报错和资源预算不变，不引入任何平台登录态或额外依赖。
+- 补齐视频号入口校验与作品 ID 归一化：支持 `weixin.qq.com/sph/<id>` 与 `channels.weixin.qq.com/finder-preview/pages/sph?id=<id>` 统一提取稳定作品 ID，并在联网前拦截非视频号链接。
+- `doctor` 输出新增 `fallback_resolvers` 字段；更新 `config.example.json`、`operations.md`、`platforms.md` 及 `release-files.json`，补充 `test_fallback_resolvers.py` 单元测试。
+- 保留已有个人配置、模型、任务回执与输出文件；旧配置缺少 `fallback_resolvers` 时保持原有行为。
+
 ## 0.8.0 — 2026-11-30
 
 - 新增标准库首次引导 guide.py，输出三种用法、英转中示例、保存位置状态、环境提示和数据去向，不触发下载。

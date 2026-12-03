@@ -1,6 +1,6 @@
 """Named media sources; unknown public URLs retain yt-dlp generic support."""
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import failures
 
@@ -64,5 +64,13 @@ def validate_single_url(url, provider):
         valid = not host.startswith('live.') and bool(
             re.fullmatch(r'/(?:short-video|f|fw/photo)/[\w-]+', path)
             or (host == 'v.kuaishou.com' and re.fullmatch(r'/[\w-]+', path)))
+    elif provider == '视频号':
+        ids = parse_qs(parsed.query).get('id', [])
+        valid = bool(
+            re.fullmatch(r'/sph/[A-Za-z0-9_-]+', path)
+            or (host == 'channels.weixin.qq.com'
+                and path == '/finder-preview/pages/sph'
+                and len(ids) == 1
+                and re.fullmatch(r'[A-Za-z0-9_-]+', ids[0])))
     if not valid:
         raise invalid_media(f'{provider}需要单条已发布视频链接，不能使用主页、图集、故事或直播入口')

@@ -166,7 +166,11 @@ def _native_id(url):
         return match[1] if match else None
     if host in ('weixin.qq.com','channels.weixin.qq.com'):
         match=re.fullmatch(r'/sph/([A-Za-z0-9_-]+)',path)
-        return match[1] if match else None
+        if match:return match[1]
+        if host=='channels.weixin.qq.com' and path=='/finder-preview/pages/sph':
+            values=parse_qs(parsed.query).get('id',[])
+            return values[0] if len(values)==1 and re.fullmatch(r'[A-Za-z0-9_-]+',values[0]) else None
+        return None
     if any(host==item or host.endswith('.'+item) for item in PLATFORM_HOSTS['抖音']):
         match=re.fullmatch(r'/(?:share/)?video/(\d+)',path)
         if match:return match[1]

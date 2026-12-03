@@ -11,7 +11,7 @@
 | Twitch | yt-dlp | 已完成且可下载的录播与 Clip；进行中、预告、尚未生成录播的直播不支持 |
 | SoundCloud | yt-dlp | 单音轨转录；纯音频不能按“下载视频”交付 |
 | 西瓜视频、AcFun | yt-dlp | 单条视频；权限与网站变化可能导致失败 |
-| 小红书、抖音、视频号、B站、YouTube、小宇宙 | 沿用原有路线 | 单条音视频或播客；小宇宙以音频为主 |
+| 小红书、抖音、视频号、B站、YouTube、小宇宙 | 沿用原有路线；支持可选 `fallback_resolvers` 按精确域名兜底 | 单条音视频或播客；视频号支持 `weixin.qq.com/sph/...` 与 `channels.weixin.qq.com/finder-preview/pages/sph?id=...` 分享/预览链接；小宇宙以音频为主 |
 | 其他公开网站、媒体直链、本地文件 | yt-dlp 通用提取、直链获取或本地读取 | 尝试解析实际媒体；未知网站不自动发送给第三方解析服务 |
 
 以上平台共用 `workflow.py start INPUT --mode download|transcribe|both`，取得媒体后复用音轨检查、识别、校对、验收、总结及导出流程。没有音轨的视频可以下载，但不能生成讲话全文。原始 URL、签名参数与查询顺序保留；新增平台不合并未知短链任务，避免错误复用。

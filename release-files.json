@@ -47,6 +47,7 @@
   "scripts/test_doctor_runtime.py",
   "scripts/test_documents_robustness.py",
   "scripts/test_engine_robustness.py",
+  "scripts/test_fallback_resolvers.py",
   "scripts/test_media_workflow.py",
   "scripts/test_platform_extension.py",
   "scripts/test_product_workflow.py",
