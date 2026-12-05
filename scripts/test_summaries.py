@@ -31,17 +31,17 @@ class SummaryTests(unittest.TestCase):
         summaries.save(self.job,dict(mode='overview',summary='围绕目标说明方案与后续安排。'))
         result=checked_export(self.job,self.job/'out')
         text=Path(result['path']).read_text(encoding='utf-8')
-        self.assertIn('## 内容总结\n\n围绕目标说明方案与后续安排。\n\n## 正文',text)
-        self.assertNotIn('## 时间轴总结',text)
+        self.assertIn('**内容总结**  \n围绕目标说明方案与后续安排。  \n**正文**',text)
+        self.assertNotIn('**时间轴总结**',text)
         self.assertNotIn('内容总结',Path(result['raw_path']).read_text(encoding='utf-8'))
         self.assertEqual(checked_export(self.job,self.job/'out')['status'],'existing')
 
     def test_timeline_uses_actual_turn_times_and_is_separate_from_body(self):
         summaries.save(self.job,self.timeline())
         text=Path(checked_export(self.job,self.job/'out')['path']).read_text(encoding='utf-8')
-        self.assertIn('### 00:00:03–00:00:25｜目标与方案',text)
-        self.assertIn('### 00:00:25–00:00:40｜后续安排',text)
-        self.assertNotIn('00:00:',text.split('## 正文\n\n')[1])
+        self.assertIn('**00:00:03–00:00:25｜目标与方案**',text)
+        self.assertIn('**00:00:25–00:00:40｜后续安排**',text)
+        self.assertNotIn('00:00:',text.split('**正文**  \n')[1])
 
     def test_bad_ranges_and_mode_fail_without_overwriting_summary(self):
         good=dict(mode='overview',summary='先明确目标，再讨论方案。');summaries.save(self.job,good)

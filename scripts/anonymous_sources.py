@@ -141,6 +141,9 @@ def _api_metadata_once(url, provider, config):
         raise ValueError('解析结果缺少作品标题，无法核对来源')
     author = data.get('author') or {}
     return {'id': str(data.get('id') or stable_id(url)), 'title': title,
+            'description':data.get('desc') or data.get('description') or '',
+            'tags':data.get('tags') if isinstance(data.get('tags'),list) else [],
+            'cover_url':data.get('cover') or data.get('cover_url'),
             'platform': provider, 'source_url': url, 'resolved_url': url,
             'media_url': media_url, 'duration': _seconds(data.get('duration')),
             'author': author.get('name', '') if isinstance(author, dict) else str(author),
@@ -232,6 +235,9 @@ def douyin_metadata(url, config=None):
         raise ValueError('抖音作品没有可用音视频地址')
     return {'id': identity, 'platform': '抖音', 'source_url': original, 'resolved_url': url,
             'title': item.get('desc') or '抖音视频',
+            'description':item.get('desc') or '',
+            'tags':[x['hashtag_name'] for x in item.get('text_extra',[]) if isinstance(x,dict) and x.get('hashtag_name')],
+            'cover_url':next(iter((video.get('cover') or {}).get('url_list') or []),None),
             'author': item.get('author', {}).get('nickname', '') if isinstance(item.get('author'), dict) else '',
             'duration': _seconds(video.get('duration'), 1000), 'media_url': _url(urls[0]),
             'acquisition': 'douyin_public_app', 'uses_user_credentials': False, 'transfer':'curl'}

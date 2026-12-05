@@ -64,10 +64,10 @@ class DocumentRobustnessTests(unittest.TestCase):
         first=checked_export(self.job,self.out)
         source=d.read_json(self.job/'source.json');source['source_url']='https://changed.example';d.write_json(self.job/'source.json',source)
         second=checked_export(self.job,self.out)
-        self.assertIn('https://changed.example',Path(second['path']).read_text(encoding='utf-8'))
+        self.assertIn('https://changed.example',Path(second['raw_path']).read_text(encoding='utf-8'))
         manifest=d.read_json(self.job/'manifest.json');manifest['speaker_report']={'count':9};d.write_json(self.job/'manifest.json',manifest)
         third=checked_export(self.job,self.out)
-        self.assertIn('speaker_count: 9',Path(third['path']).read_text(encoding='utf-8'))
+        self.assertIn('speaker_count: 9',Path(third['raw_path']).read_text(encoding='utf-8'))
     def test_partial_export_recovers_without_duplicate(self):
         original=d.write_json
         def fail_manifest(path,data):

@@ -377,6 +377,57 @@ def _acquisition_attempts(info):
     return safe
 
 
+def work_header(info, manifest=None, suffix=''):
+    """Reader-facing source information; technical evidence stays in raw/audit files."""
+    import html
+    from urllib.parse import quote, urlsplit
+    def clean(value):
+        return html.escape(str(value), quote=False).replace('\r','').replace('\n',' ')
+    pattern=r'#([^\s#\[，。！？、；：,.!?;:]+)(?:\[话题\]#|#)?'
+    original_title=info.get('title') or '音视频转录'
+    title=re.sub(pattern,'',original_title).strip() or '音视频转录'
+    lines=['# '+clean(title)+suffix, '']
+    source=privacy.source_url(info.get('source_url',''))
+    if source.startswith(('http://','https://')):
+        lines += ['**原链接：** <'+quote(source,safe=':/?=&%+#@')+'>','']
+    for label,key in [('作者','author'),('平台','platform')]:
+        if info.get(key):lines += ['**'+label+'：** '+clean(info[key]),'']
+    duration=(manifest or {}).get('audio_duration') or info.get('duration')
+    if isinstance(duration,(int,float)) and not isinstance(duration,bool) and duration>0:
+        seconds=round(duration);lines += ['**时长：** '+str(seconds//60)+' 分 '+str(seconds%60)+' 秒','']
+    description=info.get('description')
+    description=description if isinstance(description,str) else ''
+    # Recognize platform topic markup and ordinary hashtags; leave sentence punctuation.
+    pattern=r'#([^\s#\[，。！？、；：,.!?;:]+)(?:\[话题\]#|#)?'
+    extracted=re.findall(pattern,description)+re.findall(pattern,original_title)
+    caption=re.sub(pattern,'',description)
+    caption=re.sub(r'[ \t]+',' ',caption).strip()
+    tags=info.get('tags')
+    if not isinstance(tags,list):tags=[]
+    tags=list(dict.fromkeys(x.strip().lstrip('#') for x in tags+extracted if isinstance(x,str) and x.strip()))
+    lines += ['**配文：** '+(clean(caption) if caption else '无'),'']
+    if tags:lines += ['**标签：** '+' '.join('#'+clean(x) for x in tags),'']
+    # One paragraph with Markdown hard breaks keeps metadata fields compact.
+    lines=lines[:2]+['  \n'.join(line for line in lines[2:] if line),'']
+    cover=info.get('cover_path') or info.get('cover_url')
+    if isinstance(cover,str) and cover:
+        parts=urlsplit(cover)
+        if parts.scheme in ('http','https') and parts.hostname and not parts.username:
+            lines += ['![视频封面](<'+quote(cover,safe=':/?=&%+#@')+'>)','']
+        elif Path(cover).is_file():
+            lines += ['![视频封面](<'+Path(cover).resolve().as_posix()+'>)','']
+    return '\n'.join(lines)+'\n'
+
+
+def compact_reading(text):
+    """Use portable Markdown hard breaks instead of renderer-dependent paragraph margins."""
+    title, separator, rest=text.partition('\n\n')
+    if not separator:return text
+    rest=re.sub(r'^#{2,3} (.+)$',r'**\1**',rest,flags=re.M)
+    rest=re.sub(r'\n[ \t]*\n+', '  \n', rest.strip())
+    return title+'\n\n'+rest+'\n'
+
+
 def markdown(info, manifest, turns, corrected=False, summary=None):
     count=manifest.get('speaker_report',{}).get('count')
     labels={t['speaker'] for t in turns}
@@ -406,6 +457,9 @@ def markdown(info, manifest, turns, corrected=False, summary=None):
     if corrected and summary is not None:
         import summaries
         summary_text=summaries.render(summary,turns)
+    if corrected:
+        partial='**部分音频试跑，非完整稿**\n\n' if not manifest.get('coverage_complete') else ''
+        return work_header(info,manifest)+partial+summary_text+'## 正文\n\n'+content
     return yaml+'\n# '+info['title'].replace('\n',' ')+'\n\n'+warning+'\n\n'+summary_text+'## 正文\n\n'+content
 
 
@@ -474,6 +528,8 @@ def finalize(job, output, require_summary=False, require_translation=False, incl
         texts.update(translations.artifacts(translation,info,corrected,summary))
         audit=privacy.audit({**review,'quality_acceptance':acceptance,'summary':summary,'translation':translation})
         texts['correction_log']=json.dumps(audit,ensure_ascii=False,indent=2)+'\n'
+    for key in ('path','translation_path','bilingual_path'):
+        if key in texts:texts[key]=compact_reading(texts[key])
     rendered_manifest={k:m[k] for k in ('created_at','audio_duration','coverage_complete','speaker_report','duration_expected','coverage_basis') if k in m}
     inputs={'manifest':rendered_manifest,'source':info,
             'raw':raw,'corrected':corrected,'review':review,'quality_acceptance':acceptance,'summary':summary,'translation':translation}

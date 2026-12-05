@@ -85,6 +85,6 @@ def artifacts(record,info,turns,summary):
         bilingual.append(f'**{speaker}**\n\n英文：{source["text"]}\n\n中文：{item["text"]}')
         line='\n'.join(part.strip() for part in item['text'].splitlines() if part.strip())
         cues.append(f'{index}\n{stamp(source["start"])} --> {stamp(source["end"])}\n{speaker}：{line}')
-    return {'translation_path':'# '+title+'｜中文译文\n\n'+note+intro+'## 正文\n\n'+'\n\n'.join(zh)+'\n',
-            'bilingual_path':'# '+title+'｜中英对照\n\n'+note+intro+'## 正文\n\n'+'\n\n'.join(bilingual)+'\n',
+    return {'translation_path':docs.work_header(info,suffix='｜中文译文')+intro+'## 正文\n\n'+'\n\n'.join(zh)+'\n',
+            'bilingual_path':docs.work_header(info,suffix='｜中英对照')+intro+'## 正文\n\n'+'\n\n'.join(bilingual)+'\n',
             'translation_subtitle':'\n\n'.join(cues)+'\n'}

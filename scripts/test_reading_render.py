@@ -167,7 +167,7 @@ class ReadingRenderTests(unittest.TestCase):
         self.assertIn('[00:00:25]',text)
 
     def test_body_hash_matches_actual_rendered_reading_body(self):
-        text = self.render([turn('t1','前',0,25),turn('t2','端。',25,26)])
+        text = self.render([turn('t1','前',0,25),turn('t2','端。',25,26)],False)
         attrs = self.frontmatter(text)
         content = text.split('## 正文\n\n',1)[1]
         self.assertEqual(attrs['body_sha256'],hashlib.sha256(content.encode()).hexdigest())
@@ -177,7 +177,7 @@ class ReadingRenderTests(unittest.TestCase):
                          media_url='https://media.example/video?token=SECRET',cookie='SECRET',
                          acquisition_attempts=[{'route':'yt-dlp','status':'failed','message':'https://api.example/?token=SECRET Cookie: SECRET'},
                                                {'route':'anonymous_api','status':'success','endpoint':'https://api.example/parse?key=SECRET'}])
-        text = self.render([turn('t1','测试。',0,1)])
+        text = self.render([turn('t1','测试。',0,1)],False)
         attrs = self.frontmatter(text)
         self.assertEqual(attrs['acquisition'],'anonymous_api')
         self.assertEqual(attrs['duration_expected'],50.5)
@@ -187,9 +187,52 @@ class ReadingRenderTests(unittest.TestCase):
         self.assertNotIn('media.example',text)
 
     def test_missing_source_duration_discloses_acquired_audio_scope(self):
-        attrs = self.frontmatter(self.render([turn('t1','测试。',0,1)]))
+        attrs = self.frontmatter(self.render([turn('t1','测试。',0,1)],False))
         self.assertIsNone(attrs['duration_expected'])
         self.assertEqual(attrs['coverage_basis'],'acquired_audio_only')
+
+    def test_reader_header_uses_source_information_without_technical_frontmatter(self):
+        self.info.update(author='测试作者',platform='测试平台',description='原始配文 #话题',tags=['话题'],cover_url='https://example.com/cover.jpg')
+        text=self.render([turn('t1','正文。',0,1)])
+        self.assertFalse(text.startswith('---'))
+        for value in ('测试作者','测试平台','配文：','#话题','![视频封面]','正文。'):
+            self.assertIn(value,text)
+        for value in ('speaker_count','未经逐句听审','省略说话人标签','body_sha256'):
+            self.assertNotIn(value,text)
+
+    def test_caption_removes_topics_and_precedes_cover(self):
+        info={**self.info,'description':'这是配文。#AI #工具[话题]#','tags':['AI'],'cover_url':'https://example.com/a.jpg'}
+        original=copy.deepcopy(info)
+        text=d.work_header(info,self.manifest)
+        self.assertIn('**配文：** 这是配文。',text)
+        self.assertIn('**标签：** #AI #工具',text)
+        self.assertLess(text.index('**时长'),text.index('**配文'))
+        self.assertLess(text.index('**配文'),text.index('**标签'))
+        self.assertLess(text.index('**标签'),text.index('![视频封面]'))
+        self.assertNotIn('## 发布配文',text)
+        self.assertEqual(info,original)
+
+    def test_empty_and_topic_only_caption_is_none(self):
+        for value in (None,'','  ','#AI[话题]# #工具'):
+            with self.subTest(value=value):
+                text=d.work_header({**self.info,'description':value})
+                self.assertIn('**配文：** 无',text)
+
+    def test_source_first_title_without_topics_and_compact_fields(self):
+        info={**self.info,'title':'标题 #AI #工具[话题]#','author':'作者','description':'文案 #AI'}
+        text=d.work_header(info,self.manifest)
+        self.assertEqual(text.splitlines()[0],'# 标题')
+        self.assertLess(text.index('**原链接'),text.index('**作者'))
+        self.assertIn('作者  \n**平台',text)
+        self.assertIn('**标签：** #AI #工具',text)
+        self.assertIn('<https://weixin.qq.com/sph/example>',text)
+
+    def test_compact_export_retains_sections_with_short_breaks(self):
+        text='# 标题\n\n**标签：** #AI\n\n![视频封面](cover.jpg)\n\n## 内容总结\n\n总结内容。\n\n## 正文\n\n第一段。\n\n第二段。\n'
+        result=d.compact_reading(text)
+        self.assertIn('![视频封面](cover.jpg)  \n**内容总结**  \n总结内容。',result)
+        self.assertIn('**正文**  \n第一段。  \n第二段。',result)
+        self.assertEqual(d.compact_reading(result),result)
 
     def test_finalization_keeps_srt_and_audit_time_slices(self):
         with tempfile.TemporaryDirectory() as tmp:

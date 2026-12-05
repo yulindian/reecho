@@ -176,7 +176,7 @@ def _metadata_native(url, cookies=None, config=None, *, video=False):
         media_url = e.get('enclosure',{}).get('url') or media.get('url')
         if not media_url:
             raise ValueError('节目页未提供可下载的公开音频')
-        return {'id':e['eid'],'platform':provider,'title':e['title'],'description':e.get('description',''),'author':e.get('podcast',{}).get('author',''),'podcast':e.get('podcast',{}).get('title',''),'source_url':original,'resolved_url':r.url,'media_url':http_url(media_url),'duration':e.get('duration'),'published_at':e.get('pubDate',''),'acquisition':'public_episode_page'}
+        return {'id':e['eid'],'platform':provider,'title':e['title'],'description':e.get('description',''),'author':e.get('podcast',{}).get('author',''),'podcast':e.get('podcast',{}).get('title',''),'source_url':original,'resolved_url':r.url,'media_url':http_url(media_url),'duration':e.get('duration'),'published_at':e.get('pubDate',''),'acquisition':'public_episode_page','cover_url':(e.get('image') or {}).get('picUrl')}
     if provider == '小红书':
         if (urlsplit(url).hostname or '') in ('xhslink.cn','xhslink.com'):
             r=public_page(url)
@@ -208,6 +208,7 @@ def _metadata_native(url, cookies=None, config=None, *, video=False):
     if not info.get('url') and not any(f.get('url') for f in info.get('formats', []) if isinstance(f, dict)):
         raise ValueError(f'{provider}未提供可播放音视频，可能需要有效授权；本次未取得音轨。')
     descriptor={'id':str(info.get('id') or hashlib.sha256(url.encode()).hexdigest()[:16]),'platform':provider,'source_url':original,'resolved_url':url,'title':info.get('title') or '音视频转录','description':info.get('description',''),'author':info.get('uploader',''),'duration':info.get('duration'),'published_at':info.get('upload_date',''),'acquisition':'yt-dlp'}
+    descriptor.update(tags=info.get('tags') or [],cover_url=info.get('thumbnail'))
     if not video and not cookies and info.get('protocol') in ('http','https') and isinstance(info.get('url'),str):
         # Reuse the selected HTTP audio URL instead of extracting the page twice.
         # HLS/DASH manifests still use yt-dlp's downloader.
