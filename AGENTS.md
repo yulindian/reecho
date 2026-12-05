@@ -1,4 +1,4 @@
-# 维护 media-transcriber
+# 维护 reecho
 
 本文件约束本仓库的开发维护，不是转录任务的运行入口。执行转录时读取 SKILL.md。
 

@@ -73,8 +73,6 @@ def load(job,required=False):
 
 def artifacts(record,info,turns,summary):
     translated=record['content']['turns']
-    title=info['title'].replace('\n',' ')
-    note='中文译文由 Agent 根据已校对英文稿生成；对齐和文件校验不代表翻译准确率或音频听审。\n\n'
     intro=summaries.render(summary,turns) if summary else ''
     zh=[];bilingual=[];cues=[]
     def stamp(t):

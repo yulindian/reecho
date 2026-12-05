@@ -25,12 +25,12 @@
 
 ```text
 请从这个链接安装 Reecho Skill：
-https://github.com/yulindian/media-transcriber
+https://github.com/yulindian/reecho
 
 安装完成后，告诉我可以怎么使用。
 ```
 
-仓库目前为私有，安装前需要有仓库访问权限。
+仓库公开，直接把链接发给 Agent 即可。
 
 安装好后，发链接或文件，告诉它你想要的结果：
 

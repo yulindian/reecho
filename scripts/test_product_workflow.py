@@ -26,6 +26,17 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertIn('英转中',str(result['examples']))
         self.assertEqual(before,sorted(p.relative_to(self.root) for p in self.root.rglob('*')))
 
+    def test_status_dispatch_requires_real_agent_materials(self):
+        import task_status
+        receipt=self.root/'request.json'
+        for status,material in [('review_pending','edits'),('quality_pending','acceptance'),('summary_pending','summary'),('translation_pending','translation')]:
+            receipt.write_text(json.dumps({'job':str(self.root/'job'),'result':{'status':status}}),encoding='utf-8')
+            before=receipt.read_bytes();result=task_status.inspect(receipt)
+            self.assertTrue(result['dispatch']['requires_agent_judgment'])
+            self.assertEqual(result['dispatch']['material'],material)
+            self.assertIn('--'+material,result['dispatch']['submit_args'])
+            self.assertEqual(before,receipt.read_bytes())
+
     def test_guide_reuses_confirmed_output_and_reports_selected_mode(self):
         import guide
         cfg={'runtime':'runtime','output':'chosen','onboarding':{'output_confirmed':True}}
@@ -82,8 +93,8 @@ class ProductWorkflowTests(unittest.TestCase):
         (self.root/'release-files.json').write_text(json.dumps(['VERSION','README.md','SKILL.md','config.example.json']),encoding='utf-8')
         result=package_skill.build(self.root,self.root/'dist')
         with zipfile.ZipFile(result['archive']) as z:
-            names=z.namelist();self.assertNotIn('media-transcriber/config.json',names)
-            self.assertIn('media-transcriber/PACKAGE-MANIFEST.json',names)
+            names=z.namelist();self.assertNotIn('reecho/config.json',names)
+            self.assertIn('reecho/PACKAGE-MANIFEST.json',names)
         self.assertTrue(result['verified'])
 
     def test_packager_rejects_path_traversal_and_personal_config(self):

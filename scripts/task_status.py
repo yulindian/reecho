@@ -43,7 +43,14 @@ def inspect(receipt):
         path=Path(state.get('video_path') or result.get('video_path',''))
         verified=path.is_file() and bool(state.get('video_sha256')) and digest(path)==state['video_sha256']
         if not verified:status='artifact_mismatch'
-    return {'status':status,'receipt':str(receipt),'job':state.get('job'),
+    materials={'review_pending':'edits','quality_pending':'acceptance','summary_pending':'summary','translation_pending':'translation'}
+    material=materials.get(status)
+    dispatch={'requires_agent_judgment':material is not None,'material':material,
+        'rules':'references/translation.md' if material=='translation' else 'references/operations.md',
+        'submit_args':['workflow.py','finish',str(receipt),'--'+material,'<JSON_FILE>'] if material else None}
+    if status=='review_pending':dispatch['read_args']=['transcribe.py','review',str(state.get('job')),'--next','--count','60','--max-chars','6000']
+    if status=='quality_pending':dispatch['read_args']=['review_queue.py',str(state.get('job')),'--limit','20']
+    return {'dispatch':dispatch,'status':status,'receipt':str(receipt),'job':state.get('job'),
             'artifacts_verified':verified,'verification_scope':'artifact_integrity_only','artifacts':artifacts,
             'failure':failure,'next_command':None if verified else ['workflow.py',command,str(receipt)],
             'agent_action':{'review_pending':'读取原稿并校对','quality_pending':'逐项核查疑点再提交验收',

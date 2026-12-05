@@ -1,13 +1,13 @@
 ---
-name: media-transcriber
+name: reecho
 description: 下载视频或转录视频、播客与本地音视频，按用户要求交付视频、带总结的 Markdown 逐字稿，或两者。适用于下载视频、提取口播、全文转写、校对分段和标注多人对话。已验证转录来源包括小红书、小宇宙、抖音、视频号与本地音视频；其他已验证信息获取的来源见平台范围；英文转录可附中文全文、中英对照和中文字幕。只发链接时沿用同一对话中明确的任务；单纯研究工具、分析链接或剪视频时不触发。
 metadata:
-  version: "0.12.0"
+  version: "0.13.0"
 ---
 
 # Reecho
 
-对用户展示名称为 Reecho；技术标识 media-transcriber 保持兼容。先判断用户想要的交付物，再执行对应流程。
+对用户展示名称为 Reecho；技能标识及调用名称为 reecho。先判断用户想要的交付物，再执行对应流程。
 
 本文件是任何执行 Agent 的入口，不需要 Codex、特定调用语法或 agents/ 配置。需要读取和写入本地文件、执行命令、联网；缺少权限时说明限制。使用本文件所在目录的随附脚本，不能假设用户安装在某个客户端的默认目录。无法自动发现技能时，直接读取本文件执行。
 
@@ -23,7 +23,7 @@ metadata:
 
 完整循环及每一步输入输出见[工程循环](references/engineering.md)。首次使用或用法不清时，先运行标准库入口 `scripts/guide.py`（已选模式则传 `--mode`），用自然语言介绍三种交付方式和英转中选项；不要重复询问已经明确的选择。引导结果只检查配置与工具存在性，不能当作模型环境就绪。
 
-按顺序执行：guide → preferences → setup/doctor → workflow start → review/apply-edits → quality/accept-quality → summary → translation（需要时）→ finalize → task_status → 交付。只下载在 video_ready 后做状态核验即结束。只有确实缺少用户选择时才暂停；技术步骤和常规实现由 Agent 完成。
+按顺序执行：guide → preferences → setup/doctor → workflow start → review/apply-edits → quality/accept-quality → summary → translation（需要时）→ finalize → task_status → 交付。 每次取得回执后调用 task_status.py，按 dispatch.read_args 读取、dispatch.rules 查格式、dispatch.material 准备材料，再按 dispatch.submit_args 提交；参数数组中的占位符必须替换成实际文件，不能直接执行。requires_agent_judgment 为 true 时禁止用空材料或自动批准跳过。只下载在 video_ready 后做状态核验即结束。只有确实缺少用户选择时才暂停；技术步骤和常规实现由 Agent 完成。
 
 首次安装或升级后先执行 `scripts/smoke_test.py` 的一个合成样例，不批量试任务；必须说明它使用固定识别替身，仅验证媒体转换与调度，不证明实际识别质量。真实内容的校对、验收和翻译不能照搬合成样例的固定材料。交付前运行 `scripts/task_status.py RECEIPT`；仅当 artifacts_verified 为 true 且内容步骤完成时交付。查询状态不启动识别、不重新下载、不修改回执。
 
@@ -119,3 +119,7 @@ metadata:
 ## 从链接安装
 
 用户给仓库链接时，获取完整仓库到宿主可用的技能目录，再从该目录读取本文件执行 guide/setup。不要只下载 SKILL.md。私有仓库使用用户已有授权；无访问权限则准确说明，不能把登录页当源码。升级先检查本地变更，保留 config.json、运行环境、模型、任务和成果，不直接覆盖旧目录。路径以安装后的目录为准，不硬编码 Codex 路径；客户端不支持自动发现时仍可由 Agent 直接读取入口。
+
+## 维护验证
+
+修改脚本或调度后运行 `scripts/verify_skill.py --output PRIVATE_DIR`；需要压力验证再加 `--stress`。固定先单条 smoke，再回归，最后打包；任何阶段失败立即停止，读取报告中的 failed_stage、failed_script、failed_input 和 log，仅修复该步骤。该命令不会推送仓库或执行真实批量任务。

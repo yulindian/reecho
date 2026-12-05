@@ -88,3 +88,33 @@ python <skill>/scripts/package_skill.py --output <私有交付目录>
 `<python> scripts/review_queue.py JOB --offset 0 --limit 20`：输入已有任务；输出源指纹、疑点计数、前后段落、局部回听命令参数及下一页。只读、不联网、不加载模型、不自动验收。失败输出脚本、输入和错误，修正原任务后重试。由 Agent 判断语义与说话人，正文改动后重新生成队列并走原质量验收流程。
 
 后续工程重点：封面本地化与导出哈希事务统一；元数据字段来源及缺失原因统一记录；真实平台样例的独立验收记录。上述尚未实现，不对购买者宣称已经交付。
+
+## 固定验证入口
+
+`<python> scripts/verify_skill.py --output PRIVATE_DIR [--stress]`
+
+输入：当前技能源码、同版本入口、具备现有依赖的Python；输出：独立验证目录、report.json、逐阶段日志及经过校验的ZIP。顺序固定为版本核对 → 单条合成样例 → 全量回归 → 可选压力 → 打包。前一步失败不继续；不会安装依赖、推送GitHub或改写用户任务。回归失败的具体测试名见 regression.log；无模型调用时不得报告模型调用ID。
+
+## 回执驱动的下一步
+
+`<python> scripts/task_status.py RECEIPT` 返回 dispatch：读取命令参数、规则文件、所需材料、提交命令参数。review_pending需要edits，quality_pending需要acceptance，summary_pending需要summary，可选translation_pending需要translation。参数中的JSON_FILE是待生成材料的位置，不是可直接执行的命令。Agent完成内容判断后才提交，脚本负责校验与状态推进。
+
+## 可执行入口与运行方式
+
+| 脚本 | 输入 → 输出 | 运行方式（省略python前缀） |
+| --- | --- | --- |
+| guide.py | 模式、配置 → 首次引导及缺项 | guide.py --mode transcribe |
+| preferences.py | 用户选定目录 → 持久偏好 | preferences.py set-output PATH --confirmed |
+| setup.py | 依赖、配置 → 安装计划或环境 | setup.py --plan；setup.py |
+| transcribe.py | 环境 → 就绪或缺项 | transcribe.py doctor |
+| workflow.py | 单条输入 → 回执及待处理状态 | workflow.py start INPUT --mode transcribe |
+| task_status.py | 回执 → 完整性、失败定位和下一步 | task_status.py RECEIPT |
+| review_queue.py | 已识别任务 → 分页疑点与上下文 | review_queue.py JOB --limit 20 |
+| workflow.py finish | 校对/验收/总结材料 → 下一状态或成品 | workflow.py finish RECEIPT --edits FILE（其他材料用对应参数） |
+| workflow.py resume | 失败回执 → 续跑状态 | workflow.py resume RECEIPT |
+| smoke_test.py | 私有输出目录 → 单条合成验证报告 | smoke_test.py --output PRIVATE_DIR |
+| stress_test.py | 段数及并发规模 → 合成压力报告 | stress_test.py --output PRIVATE_DIR --workers 4 --runs 8 |
+| package_skill.py | release-files.json → 校验过的源码包 | package_skill.py --output PRIVATE_DIR |
+| verify_skill.py | 当前源码 → 顺序验证报告及源码包 | verify_skill.py --output PRIVATE_DIR |
+
+内部模块 sources、engine、quality、summaries、documents 等由上述入口调用，不要求用户分别运行。

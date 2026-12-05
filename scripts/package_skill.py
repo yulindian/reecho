@@ -41,21 +41,21 @@ def build(root=ROOT,output=None):
     if (example.get('onboarding') or {}).get('output_confirmed'):raise ValueError('示例配置不能预先确认购买者的保存位置')
     manifest={'version':version,'scope':'source_only','files':{name:hashlib.sha256(data).hexdigest() for name,data in sorted(contents.items())}}
     fingerprint=hashlib.sha256(json.dumps(manifest,sort_keys=True).encode()).hexdigest()
-    output.mkdir(parents=True,exist_ok=True);archive=output/f'media-transcriber-{version}-{fingerprint[:10]}.zip'
+    output.mkdir(parents=True,exist_ok=True);archive=output/f'reecho-{version}-{fingerprint[:10]}.zip'
     fd,temp=tempfile.mkstemp(suffix='.zip.tmp',dir=output);os.close(fd)
     try:
         with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED) as bundle:
-            for name,data in sorted(contents.items()):bundle.writestr('media-transcriber/'+name,data)
-            bundle.writestr('media-transcriber/PACKAGE-MANIFEST.json',json.dumps(manifest,ensure_ascii=False,indent=2))
+            for name,data in sorted(contents.items()):bundle.writestr('reecho/'+name,data)
+            bundle.writestr('reecho/PACKAGE-MANIFEST.json',json.dumps(manifest,ensure_ascii=False,indent=2))
         with zipfile.ZipFile(temp) as bundle:
             for name,expected in manifest['files'].items():
-                if hashlib.sha256(bundle.read('media-transcriber/'+name)).hexdigest()!=expected:raise ValueError('压缩包校验失败：'+name)
+                if hashlib.sha256(bundle.read('reecho/'+name)).hexdigest()!=expected:raise ValueError('压缩包校验失败：'+name)
         if archive.exists():
             with zipfile.ZipFile(archive) as bundle:
-                expected_names={'media-transcriber/'+name for name in contents}|{'media-transcriber/PACKAGE-MANIFEST.json'}
-                if set(bundle.namelist())!=expected_names or any(hashlib.sha256(bundle.read('media-transcriber/'+name)).hexdigest()!=h for name,h in manifest['files'].items()):
+                expected_names={'reecho/'+name for name in contents}|{'reecho/PACKAGE-MANIFEST.json'}
+                if set(bundle.namelist())!=expected_names or any(hashlib.sha256(bundle.read('reecho/'+name)).hexdigest()!=h for name,h in manifest['files'].items()):
                     raise ValueError('已有同名交付包内容发生变化，拒绝覆盖')
-                if json.loads(bundle.read('media-transcriber/PACKAGE-MANIFEST.json'))!=manifest:raise ValueError('已有交付包清单发生变化')
+                if json.loads(bundle.read('reecho/PACKAGE-MANIFEST.json'))!=manifest:raise ValueError('已有交付包清单发生变化')
         else:os.link(temp,archive)
     finally:Path(temp).unlink(missing_ok=True)
     return {'status':'packaged','archive':str(archive),'version':version,'file_count':len(contents),'verified':True,

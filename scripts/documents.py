@@ -397,8 +397,6 @@ def work_header(info, manifest=None, suffix=''):
         seconds=round(duration);lines += ['**时长：** '+str(seconds//60)+' 分 '+str(seconds%60)+' 秒','']
     description=info.get('description')
     description=description if isinstance(description,str) else ''
-    # Recognize platform topic markup and ordinary hashtags; leave sentence punctuation.
-    pattern=r'#([^\s#\[，。！？、；：,.!?;:]+)(?:\[话题\]#|#)?'
     extracted=re.findall(pattern,description)+re.findall(pattern,original_title)
     caption=re.sub(pattern,'',description)
     caption=re.sub(r'[ \t]+',' ',caption).strip()
