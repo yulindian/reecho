@@ -34,7 +34,7 @@ class PortableSetupTests(unittest.TestCase):
         self.assertEqual(result['config']['runtime'],str(self.root/'my-runtime'))
 
     def test_missing_system_dependency_stops_before_installing_or_writing(self):
-        with patch.object(setup.shutil,'which',return_value=None),patch.object(setup.subprocess,'run') as run:
+        with patch.object(setup.shutil,'which',return_value=None),patch.object(setup,'find_uv',return_value=None),patch.object(setup.subprocess,'run') as run:
             with self.assertRaisesRegex(ValueError,'uv'):setup.install(self.args,self.root)
             run.assert_not_called()
             self.assertFalse((self.root/'config.json').exists())

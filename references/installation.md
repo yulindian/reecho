@@ -23,7 +23,7 @@ python -X utf8 scripts/setup.py --plan
 python -X utf8 scripts/setup.py
 ```
 
-`python` 表示当前可运行的 Python，不是固定命令名；宿主只有 uv 时可执行 `uv run --no-project --python 3.12 <skill-dir>/scripts/setup.py`。脚本本身只用标准库，会通过 uv 创建独立 Python 3.12 环境，按 requirements.txt 安装依赖，并获取模型。不会安装 Codex 或调用其命令。
+`python` 表示当前可运行的 Python，不是固定命令名；宿主只有 uv 时可执行 `uv run --no-project --python 3.12 python -X utf8 <skill-dir>/scripts/setup.py`。脚本本身只用标准库，会通过 uv 创建独立 Python 3.12 环境，按 requirements.txt 安装依赖，并获取模型。不会安装 Codex 或调用其命令。
 
 - 默认运行数据和模型放在 `<skill-dir>/runtime/`，成果在 `<skill-dir>/outputs/`。
 - 已有 config.json 时保留 runtime、output 和个人设置；只有显式传 `--runtime`、`--output` 才覆盖对应路径。
@@ -61,3 +61,5 @@ Windows 本地脚本与无客户端配置目录的命令调用可验证。跨客
 安装后先运行一个 `scripts/smoke_test.py --output <私有验证目录>` 合成样例，确认报告 passed；它不调用真实识别模型，不证明实际音频准确率。随后处理用户提供的单条短音视频。完整循环见 [engineering.md](engineering.md)。
 
 安装异常会给出 failed_script、failed_stage、failed_input 与 component_script；只修对应的配置、环境、依赖、模型或 doctor 步骤，复用已有模型缓存。
+
+安装器会先找 PATH 中的 uv，再查 UV_INSTALL_DIR、用户 .local/bin、.cargo/bin 和解释器目录；使用绝对路径执行，不修改系统 PATH。Windows 的 Python 入口会显式输出 UTF-8，Agent 捕获输出时也应按 UTF-8 解码。

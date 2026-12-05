@@ -65,4 +65,7 @@ def main():
     print(json.dumps(result,ensure_ascii=False,indent=2));return 1 if result['status'] in ('error','artifact_mismatch') else 0
 
 
-if __name__=='__main__':raise SystemExit(main())
+if __name__=='__main__':
+    from bootstrap import configure_utf8
+    configure_utf8()
+    raise SystemExit(main())

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 from urllib.parse import urlsplit
 import preferences
+from bootstrap import configure_utf8, find_uv
 
 ROOT=Path(__file__).resolve().parents[1]
 MODES=[{'mode':'download','label':'只下载视频','deliverables':['视频文件']},
@@ -29,7 +30,7 @@ def inspect(root=ROOT,mode=None):
             'modes':MODES,'selected_mode':mode,'save_location':choice,
             'needs_speech_models':mode!='download','runtime_python':str(python.resolve()),
             'runtime_python_exists':python.is_file(),
-            'system_tools':{name:bool(shutil.which(name)) for name in ('uv','ffmpeg','ffprobe','curl')},
+            'system_tools':{name:bool(find_uv() if name=='uv' else shutil.which(name)) for name in ('uv','ffmpeg','ffprobe','curl')},
             'examples':['只下载这个视频 <链接>','转录这个音频 <链接或本地路径>',
                         '下载并转录这个视频 <链接>','这个英文视频请英转中 <链接>','只保留英文原文 <链接>'],
             'data_flow':{'recognition':'本地模型','review_summary_translation':'当前 Agent',
@@ -49,4 +50,6 @@ def main():
     print(json.dumps(result,ensure_ascii=False,indent=2));return 1 if result['status']=='error' else 0
 
 
-if __name__=='__main__':raise SystemExit(main())
+if __name__=='__main__':
+    configure_utf8()
+    raise SystemExit(main())

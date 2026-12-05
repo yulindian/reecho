@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from bootstrap import configure_utf8, find_uv
 
 
 class InstallError(ValueError):
@@ -24,16 +25,18 @@ def install(args,root=None,execute=True):
         path=Path(override or cfg.get(key) or default).expanduser()
         cfg[key]=str((path if path.is_absolute() else root/path).resolve())
     runtime=Path(cfg['runtime']);python=runtime/'.venv'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
+    uv=find_uv()
     commands=[]
-    if not python.is_file():commands.append(['uv','venv','--python','3.12',str(runtime/'.venv')])
+    if not python.is_file():commands.append([uv or 'uv','venv','--python','3.12',str(runtime/'.venv')])
     download_only=getattr(args,'download_only',False)
-    commands.append(['uv','pip','install','--python',str(python),'-r',str(root/'requirements.txt')])
+    commands.append([uv or 'uv','pip','install','--python',str(python),'-r',str(root/'requirements.txt')])
     if not download_only:commands.append([str(python),'-X','utf8',str(root/'scripts/setup_models.py'),'--runtime',str(runtime)])
     result={'status':'install_plan','config':cfg,'python':str(python),'commands':commands}
     if not execute:return result
-    needed=['uv','ffmpeg','ffprobe']
+    needed=['ffmpeg','ffprobe']
     if cfg.get('anonymous_api',{}).get('enabled'):needed.append('curl.exe' if os.name=='nt' else 'curl')
     missing=[name for name in needed if not shutil.which(name)]
+    if not uv:missing.insert(0,'uv')
     if missing:raise InstallError('Missing dependencies: '+', '.join(missing)+'. Ask the host to provide these commands, then retry.','prerequisites',root/'requirements.txt')
     for command in commands:
         model_step=str(root/'scripts/setup_models.py') in command
@@ -72,4 +75,6 @@ def main():
     print(json.dumps(result,ensure_ascii=False,indent=2))
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    configure_utf8()
+    main()

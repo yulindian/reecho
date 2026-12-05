@@ -479,4 +479,6 @@ def main():
 
 
 if __name__=='__main__':
+    from bootstrap import configure_utf8
+    configure_utf8()
     with redirect_stdout(sys.stderr):main()
